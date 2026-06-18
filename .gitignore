@@ -8,3 +8,6 @@ __pycache__/
 
 *.stp
 *.step
+*.glb
+public/models/*.json
+annotations/*.json
