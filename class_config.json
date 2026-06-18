@@ -1,0 +1,10 @@
+{
+  "classes": [
+    { "key": "1", "value": "clip", "label": "Clip", "color": "#3b82f6" },
+    { "key": "2", "value": "column", "label": "Column", "color": "#22c55e" },
+    { "key": "3", "value": "rib", "label": "Rib", "color": "#eab308" },
+    { "key": "4", "value": "concave", "label": "Concave", "color": "#ef4444" },
+    { "key": "5", "value": "zifu", "label": "Zifu", "color": "#a855f7" },
+    { "key": "6", "value": "other", "label": "Other", "color": "#64748b" }
+  ]
+}

@@ -11,3 +11,6 @@ __pycache__/
 *.glb
 public/models/*.json
 annotations/*.json
+
+venv/
+node_modules/

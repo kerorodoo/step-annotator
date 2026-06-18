@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --bg-app: #03050a;
+  --bg-surface: rgba(2, 6, 23, 0.9);
+  --bg-panel: rgba(2, 6, 23, 0.7);
+  --bg-viewport: rgba(8, 12, 20, 0.4);
+  --bg-viewport-canvas: #080a13;
+  --bg-hover: #1e293b;
+  --bg-hover-light: rgba(30, 41, 59, 0.4);
+  --text-primary: #ffffff;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-muted2: #475569;
+  --text-accent: #a5b4fc;
+  --text-danger: #f87171;
+  --text-danger-hover: #fca5a5;
+  --border: rgba(30, 41, 59, 0.8);
+  --border-light: rgba(30, 41, 59, 0.5);
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-bg: rgba(49, 46, 129, 0.2);
+  --success: #047857;
+  --success-hover: #059669;
+  --danger-bg: rgba(127, 29, 29, 0.2);
+  --grid-line: #1e293b;
+  --grid-center: #0f172a;
+  --scrollbar-track: #1e293b;
+  --scrollbar-thumb: #475569;
+  --scrollbar-thumb-hover: #64748b;
+}
+
+[data-theme="light"] {
+  --bg-app: #f8fafc;
+  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-panel: rgba(255, 255, 255, 0.7);
+  --bg-viewport: rgba(226, 232, 240, 0.4);
+  --bg-viewport-canvas: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-hover-light: rgba(226, 232, 240, 0.5);
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --text-muted2: #94a3b8;
+  --text-accent: #4f46e5;
+  --text-danger: #dc2626;
+  --text-danger-hover: #b91c1c;
+  --border: rgba(226, 232, 240, 0.8);
+  --border-light: rgba(226, 232, 240, 0.5);
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-bg: rgba(224, 231, 255, 0.5);
+  --success: #047857;
+  --success-hover: #059669;
+  --danger-bg: rgba(254, 202, 202, 0.4);
+  --grid-line: #cbd5e1;
+  --grid-center: #94a3b8;
+  --scrollbar-track: #e2e8f0;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+}
+
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.canvas-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
