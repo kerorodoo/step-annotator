@@ -156,7 +156,23 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
     edgeGeo.setAttribute('color', new THREE.Float32BufferAttribute(edgeColors, 3));
     edgeGeo.setAttribute('faceId', new THREE.Float32BufferAttribute(allEdgeFaceIds, 1));
 
-    setMergedData({ geometry: geo, edgeGeometry: edgeGeo, faceBboxes, faceMeta: facesMeta });
+    const faceVertices = {};
+    faceMeshes.forEach((mesh, index) => {
+      const faceId = actualFaceIds[index];
+      const posAttr = mesh.geometry.attributes.position;
+      const vertices = [];
+      const step = Math.max(1, Math.floor(posAttr.count / 20));
+      for (let i = 0; i < posAttr.count; i += step) {
+        vertices.push(new THREE.Vector3(
+          posAttr.getX(i),
+          posAttr.getY(i),
+          posAttr.getZ(i)
+        ));
+      }
+      faceVertices[faceId] = vertices;
+    });
+
+    setMergedData({ geometry: geo, edgeGeometry: edgeGeo, faceBboxes, faceMeta: facesMeta, faceVertices });
   }, [scene, facesMeta, url]);
 
   useEffect(() => {
@@ -292,10 +308,63 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
         }
 
         if (isWindowSelect ? allInside : anyInside) {
-          result.push(parseInt(fidStr));
+          // Rule 1: Verify that at least one ACTUAL face vertex projects inside the rectangle on screen.
+          // This avoids including faces whose actual boundary edges/vertices lie far outside (outliers).
+          const verts = mergedData.faceVertices[fidStr];
+          let actualVertexInside = false;
+
+          if (verts) {
+            for (const v of verts) {
+              const c = this.transformStpToViewport(v);
+              c.project(camera);
+              const sx = (c.x * 0.5 + 0.5) * w;
+              const sy = (-c.y * 0.5 + 0.5) * h;
+              if (sx >= l && sx <= r && sy >= t && sy <= b) {
+                actualVertexInside = true;
+                break;
+              }
+            }
+          }
+
+          if (actualVertexInside) {
+            result.push(parseInt(fidStr));
+          }
         }
       }
-      return result;
+
+      // Rule 2: Ensure all selected faces are connected to each other within the selection area.
+      if (result.length < 3) return result;
+
+      const candidateSet = new Set(result);
+      const adjacency = mergedData.adjacency || {};
+      const visited = new Set();
+      const components = [];
+
+      for (const fid of result) {
+        if (visited.has(fid)) continue;
+
+        const component = [];
+        const queue = [fid];
+        visited.add(fid);
+
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          component.push(curr);
+
+          const neighbors = adjacency[curr] || new Set();
+          for (const neighbor of neighbors) {
+            if (candidateSet.has(neighbor) && !visited.has(neighbor)) {
+              visited.add(neighbor);
+              queue.push(neighbor);
+            }
+          }
+        }
+        components.push(component);
+      }
+
+      // Sort components descending by size and select only the largest interconnected group
+      components.sort((a, b) => b.length - a.length);
+      return components[0] || [];
     },
     getFaceBboxes() {
       return mergedData?.faceBboxes || {};
