@@ -20,6 +20,7 @@ export default function App() {
   const [selectedAnnotationId, setSelectedAnnotationId] = useState(null);
   const [uploadedModels, setUploadedModels] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isModelLoading, setIsModelLoading] = useState(false);
   const [isExporting2D, setIsExporting2D] = useState(false);
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('step-annotator-theme') || 'dark';
@@ -340,7 +341,7 @@ export default function App() {
       console.error(err);
       setIsExporting2D(false);
     }
-  }, [modelId, modelName, annotations, labelColors, t]);
+  }, [modelId, modelName, annotations, t]);
 
   const handleFileUpload = useCallback(async (e) => {
     const file = e.target.files?.[0];
@@ -389,32 +390,36 @@ export default function App() {
       const formData = new FormData();
       formData.append('stepFile', file);
 
+      setIsModelLoading(true);
       setIsUploading(true);
       try {
         const resp = await fetch(`${BACKEND_URL}/api/upload`, { method: 'POST', body: formData });
         const data = await resp.json();
         if (data.success) {
-          setModelUrl(data.glbUrl);
-          setModelName(data.originalName);
-          setModelId(data.id);
-          replaceSelection(new Set());
-          setAnnotations([]);
-          setSelectedAnnotationId(null);
+          // Add 50ms painting delay to let the browser show the loading overlay first
+          setTimeout(async () => {
+            setModelUrl(data.glbUrl);
+            setModelName(data.originalName);
+            setModelId(data.id);
+            replaceSelection(new Set());
+            setAnnotations([]);
+            setSelectedAnnotationId(null);
 
-          setUploadedModels(prev => {
-            const filtered = prev.filter(m => m.id !== data.id);
-            return [{ id: data.id, name: data.originalName, url: data.glbUrl }, ...filtered].slice(0, 20);
-          });
+            setUploadedModels(prev => {
+              const filtered = prev.filter(m => m.id !== data.id);
+              return [{ id: data.id, name: data.originalName, url: data.glbUrl }, ...filtered].slice(0, 20);
+            });
 
-          try {
-            const annResp = await fetch(`${BACKEND_URL}/api/annotations/${data.id}`);
-            if (annResp.ok) {
-              const annData = await annResp.json();
-              if (annData.annotations) setAnnotations(annData.annotations);
+            try {
+              const annResp = await fetch(`${BACKEND_URL}/api/annotations/${data.id}`);
+              if (annResp.ok) {
+                const annData = await annResp.json();
+                if (annData.annotations) setAnnotations(annData.annotations);
+              }
+            } catch {
+              // ignore
             }
-          } catch {
-            // ignore
-          }
+          }, 50);
         }
       } catch (err) {
         console.error(err);
@@ -424,23 +429,31 @@ export default function App() {
     }
   }, [replaceSelection, modelId, modelName, t]);
 
-  const loadModelFromHistory = useCallback(async (model) => {
-    setModelUrl(model.url);
-    setModelName(model.name);
-    setModelId(model.id);
-    replaceSelection(new Set());
-    setAnnotations([]);
-    setSelectedAnnotationId(null);
+  const handleModelLoaded = useCallback(() => {
+    setIsModelLoading(false);
+  }, []);
 
-    try {
-      const annResp = await fetch(`${BACKEND_URL}/api/annotations/${model.id}`);
-      if (annResp.ok) {
-        const annData = await annResp.json();
-        if (annData.annotations) setAnnotations(annData.annotations);
+  const loadModelFromHistory = useCallback(async (model) => {
+    setIsModelLoading(true);
+    // Add 50ms painting delay to let the browser show the loading overlay first
+    setTimeout(async () => {
+      setModelUrl(model.url);
+      setModelName(model.name);
+      setModelId(model.id);
+      replaceSelection(new Set());
+      setAnnotations([]);
+      setSelectedAnnotationId(null);
+
+      try {
+        const annResp = await fetch(`${BACKEND_URL}/api/annotations/${model.id}`);
+        if (annResp.ok) {
+          const annData = await annResp.json();
+          if (annData.annotations) setAnnotations(annData.annotations);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    }, 50);
   }, [replaceSelection]);
 
   const handleSave = useCallback(async () => {
@@ -592,7 +605,7 @@ export default function App() {
           <ToolButton icon={<span className="text-lg leading-none">↪</span>} label={t?.tool_redo || 'Redo Select'} onClick={redoSelection} disabled={!selectionFuture.length} />
         </div>
 
-        <div className="flex-1 p-1.5 min-w-0">
+        <div className="flex-1 p-1.5 min-w-0 relative">
           <Viewport
             ref={viewportRef}
             title={modelName || (t?.no_model || 'No Model Loaded')}
@@ -606,8 +619,24 @@ export default function App() {
             focusedFaceIds={focusedFaceIds}
             toolMode={toolMode}
             lightIntensity={lightIntensity}
+            onLoaded={handleModelLoaded}
             t={t}
           />
+          {isModelLoading && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[var(--bg-app)]/85 backdrop-blur-sm z-50 gap-4 rounded-xl border border-[var(--border)] transition-all">
+              <div className="w-10 h-10 border-[3px] border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="text-[11px] text-[var(--text-accent)] font-bold uppercase tracking-widest animate-pulse">
+                  {isUploading 
+                    ? (t?.processing || 'Uploading & Converting STEP Model...') 
+                    : `${t?.loading || 'Loading & Rendering'} ${modelName}...`}
+                </span>
+                <span className="text-[9px] text-[var(--text-muted)] font-mono">
+                  {isUploading ? 'Running OpenCascade HLR Server Engine' : 'Compiling WebGL Geometries'}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="w-72 bg-[var(--bg-panel)] border-l border-[var(--border)] flex flex-col shrink-0 overflow-hidden">

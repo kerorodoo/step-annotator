@@ -10,7 +10,7 @@ function generatePastel() {
   return new THREE.Color().setHSL(h, s, l).toArray();
 }
 
-const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors }, ref) {
+const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors, onLoaded }, ref) {
   const { scene } = useGLTF(`${BACKEND_URL}${url}`);
   const meshRef = useRef(null);
   const edgeRef = useRef(null);
@@ -23,6 +23,8 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
   const [facesMeta, setFacesMeta] = useState(null);
   useEffect(() => {
     if (!url) return;
+    setFacesMeta(null);
+    setMergedData(null);
     const facesUrl = `${BACKEND_URL}${url.replace('.glb', '_faces.json')}`;
     fetch(facesUrl)
       .then(r => r.json())
@@ -203,6 +205,12 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
       edgeColorAttr.needsUpdate = true;
     }
   }, [mergedData, selectedFaceIds, annotationColors]);
+
+  useEffect(() => {
+    if (mergedData && onLoaded) {
+      onLoaded();
+    }
+  }, [mergedData, onLoaded]);
 
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const ndc = useMemo(() => new THREE.Vector2(), []);

@@ -482,6 +482,7 @@ const Viewport = forwardRef(function Viewport({
   focusedFaceIds = [],
   toolMode = 'facePick',
   lightIntensity = 1.0,
+  onLoaded,
   t,
 }, ref) {
   const modelRef = useRef();
@@ -579,6 +580,7 @@ const Viewport = forwardRef(function Viewport({
                   url={modelUrl}
                   selectedFaceIds={selectedFaceIds}
                   annotationColors={annotationColors}
+                  onLoaded={onLoaded}
                 />
               )}
 
