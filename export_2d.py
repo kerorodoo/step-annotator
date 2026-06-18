@@ -219,6 +219,79 @@ class CAD2DExporter:
                 print(f"Warning: Failed to load class colors: {e}")
         return label_colors
 
+    def _discretize_wire(self, wire: Any) -> List[Tuple[float, float, float]]:
+        """
+        Discretizes a wire edge-by-edge in strict head-to-tail topological order
+        using BRepTools_WireExplorer, preserving exact sharp corners and curved segments.
+        """
+        from OCP.BRepTools import BRepTools_WireExplorer
+        from OCP.TopAbs import TopAbs_Orientation
+        from OCP.GeomAbs import GeomAbs_Line
+        from OCP.GCPnts import GCPnts_QuasiUniformDeflection
+
+        pnts = []
+        explorer = BRepTools_WireExplorer(wire.wrapped)
+
+        while explorer.More():
+            edge = explorer.Current()
+            orientation = edge.Orientation()
+
+            try:
+                # Wrap the OCP TopoDS_Edge in CadQuery Edge for geomAdaptor
+                cq_edge = cq.Edge(edge)
+                curve = cq_edge._geomAdaptor()
+
+                first_param = curve.FirstParameter()
+                last_param = curve.LastParameter()
+
+                # Check if the edge is topologically reversed along the wire traversal
+                is_reversed = (orientation == TopAbs_Orientation.TopAbs_REVERSED)
+
+                if curve.GetType() == GeomAbs_Line:
+                    # Straight line: extract start and end points in the correct direction
+                    p0 = curve.Value(last_param if is_reversed else first_param)
+                    p1 = curve.Value(first_param if is_reversed else last_param)
+                    pnts.append((p0.X(), p0.Y(), p0.Z()))
+                    pnts.append((p1.X(), p1.Y(), p1.Z()))
+                else:
+                    # Curved edge: sample points using deflection tolerance
+                    gcpnts = GCPnts_QuasiUniformDeflection(
+                        curve,
+                        DISCRETIZATION_TOLERANCE,
+                        first_param,
+                        last_param,
+                    )
+                    if gcpnts.IsDone():
+                        edge_pnts = []
+                        for i in range(gcpnts.NbPoints()):
+                            val = gcpnts.Value(i + 1)
+                            edge_pnts.append((val.X(), val.Y(), val.Z()))
+
+                        # Reverse the sample list if the edge is topologically reversed
+                        if is_reversed:
+                            edge_pnts.reverse()
+
+                        pnts.extend(edge_pnts)
+            except Exception as e:
+                print(f"Error discretizing edge in WireExplorer: {e}")
+                # Fallback to simple edge vertices respecting orientation
+                try:
+                    cq_edge = cq.Edge(edge)
+                    p0 = cq_edge.startPoint()
+                    p1 = cq_edge.endPoint()
+                    if is_reversed:
+                        pnts.append((p1.x, p1.y, p1.z))
+                        pnts.append((p0.x, p0.y, p0.z))
+                    else:
+                        pnts.append((p0.x, p0.y, p0.z))
+                        pnts.append((p1.x, p1.y, p1.z))
+                except Exception:
+                    pass
+
+            explorer.Next()
+
+        return pnts
+
     def transform_stp_to_viewport(
         self, p: Tuple[float, float, float]
     ) -> Tuple[float, float, float]:
@@ -250,10 +323,10 @@ class CAD2DExporter:
             if fid < len(raw_faces_list):
                 try:
                     face = raw_faces_list[fid]
-                    outer_pnts, _ = face.outerWire().sample(40)
+                    outer_pnts = self._discretize_wire(face.outerWire())
                     outer_coords = []
                     for p in outer_pnts:
-                        worldC = self.transform_stp_to_viewport((p.x, p.y, p.z))
+                        worldC = self.transform_stp_to_viewport(p)
                         pnt = gp_Pnt(*worldC)
                         x_2d = pnt.XYZ().Dot(right_dir.XYZ())
                         y_2d = pnt.XYZ().Dot(up_dir.XYZ())
@@ -265,10 +338,10 @@ class CAD2DExporter:
                         )
 
                     for inner_wire in face.innerWires():
-                        inner_pnts, _ = inner_wire.sample(30)
+                        inner_pnts = self._discretize_wire(inner_wire)
                         inner_coords = []
                         for p in inner_pnts:
-                            worldC = self.transform_stp_to_viewport((p.x, p.y, p.z))
+                            worldC = self.transform_stp_to_viewport(p)
                             pnt = gp_Pnt(*worldC)
                             x_2d = pnt.XYZ().Dot(right_dir.XYZ())
                             y_2d = pnt.XYZ().Dot(up_dir.XYZ())
@@ -448,8 +521,23 @@ class CAD2DExporter:
             else ImageFont.load_default()
         )
 
+        # Sort annotations by face area descending so larger parent faces are drawn first,
+        # and smaller child faces (like inner circular pockets) are drawn last on top of parent holes.
+        def get_ann_max_area(ann):
+            face_ids = ann.get("faceIds", [])
+            areas = []
+            for fid in face_ids:
+                if fid < len(raw_faces_list):
+                    try:
+                        areas.append(raw_faces_list[fid].Area())
+                    except Exception:
+                        pass
+            return max(areas) if areas else 0
+
+        sorted_annotations = sorted(annotations, key=get_ann_max_area, reverse=True)
+
         # Draw overlays on semantic transparency layers
-        for ann in annotations:
+        for ann in sorted_annotations:
             face_ids = ann.get("faceIds", [])
             label = ann.get("label", "Unknown")
             hex_color = label_colors.get(label.lower(), "#64748b")
