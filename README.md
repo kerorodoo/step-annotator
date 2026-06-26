@@ -28,6 +28,8 @@ A lightweight, high-performance web application designed for annotating industri
 step-annotator/
 ├── convert.py           # Subprocess script converting STEP to GLB via CadQuery Assembly
 ├── crop_dataset.py      # Automated dataset cropper (solid intersection segmenter)
+├── export_2d.py         # 2D CAD projection, annotated bbox overlay, and segmentation image generator
+├── test_convert.py      # Integration pipeline test for STEP-to-GLTF conversion
 ├── server.js            # Express server (runs upload/convert processes, manages JSON)
 ├── package.json         # Node.js Express server dependencies
 ├── uploads/             # Raw uploaded CAD (.step / .stp) drawings

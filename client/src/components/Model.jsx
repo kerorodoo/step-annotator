@@ -230,7 +230,6 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
 
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const ndc = useMemo(() => new THREE.Vector2(), []);
-  const corners = useMemo(() => [0,1,2,3,4,5,6,7].map(() => new THREE.Vector3()), []);
 
   useImperativeHandle(ref, () => ({
     // (1) stp_coord (STEP/CAD space) -> viewport_coord (R3F world space)
@@ -278,93 +277,39 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
       const isWindowSelect = x1 < x2;
       const result = [];
 
-      for (const [fidStr, bbox] of Object.entries(mergedData.faceBboxes)) {
-        const min = bbox.min;
-        const max = bbox.max;
-        corners[0].set(min.x, min.y, min.z);
-        corners[1].set(min.x, min.y, max.z);
-        corners[2].set(min.x, max.y, min.z);
-        corners[3].set(min.x, max.y, max.z);
-        corners[4].set(max.x, min.y, min.z);
-        corners[5].set(max.x, min.y, max.z);
-        corners[6].set(max.x, max.y, min.z);
-        corners[7].set(max.x, max.y, max.z);
+      for (const [fidStr, verts] of Object.entries(mergedData.faceVertices)) {
+        if (!verts || verts.length === 0) continue;
 
         let anyInside = false;
         let allInside = true;
-        for (let i = 0; i < 8; i++) {
-          // Convert corner from stp_coord to viewport_coord
-          const c = this.transformStpToViewport(corners[i]);
+
+        for (const v of verts) {
+          const c = this.transformStpToViewport(v);
           c.project(camera);
-          if (Math.abs(c.z) > 1) {
+
+          // Check if behind the camera
+          if (c.z > 1 || c.z < -1) {
             allInside = false;
             continue;
           }
+
           const sx = (c.x * 0.5 + 0.5) * w;
           const sy = (-c.y * 0.5 + 0.5) * h;
           const inside = sx >= l && sx <= r && sy >= t && sy <= b;
-          if (inside) anyInside = true;
-          else allInside = false;
+
+          if (inside) {
+            anyInside = true;
+          } else {
+            allInside = false;
+          }
         }
 
         if (isWindowSelect ? allInside : anyInside) {
-          // Rule 1: Verify that at least one ACTUAL face vertex projects inside the rectangle on screen.
-          // This avoids including faces whose actual boundary edges/vertices lie far outside (outliers).
-          const verts = mergedData.faceVertices[fidStr];
-          let actualVertexInside = false;
-
-          if (verts) {
-            for (const v of verts) {
-              const c = this.transformStpToViewport(v);
-              c.project(camera);
-              const sx = (c.x * 0.5 + 0.5) * w;
-              const sy = (-c.y * 0.5 + 0.5) * h;
-              if (sx >= l && sx <= r && sy >= t && sy <= b) {
-                actualVertexInside = true;
-                break;
-              }
-            }
-          }
-
-          if (actualVertexInside) {
-            result.push(parseInt(fidStr));
-          }
+          result.push(parseInt(fidStr));
         }
       }
 
-      // Rule 2: Ensure all selected faces are connected to each other within the selection area.
-      if (result.length < 3) return result;
-
-      const candidateSet = new Set(result);
-      const adjacency = mergedData.adjacency || {};
-      const visited = new Set();
-      const components = [];
-
-      for (const fid of result) {
-        if (visited.has(fid)) continue;
-
-        const component = [];
-        const queue = [fid];
-        visited.add(fid);
-
-        while (queue.length > 0) {
-          const curr = queue.shift();
-          component.push(curr);
-
-          const neighbors = adjacency[curr] || new Set();
-          for (const neighbor of neighbors) {
-            if (candidateSet.has(neighbor) && !visited.has(neighbor)) {
-              visited.add(neighbor);
-              queue.push(neighbor);
-            }
-          }
-        }
-        components.push(component);
-      }
-
-      // Sort components descending by size and select only the largest interconnected group
-      components.sort((a, b) => b.length - a.length);
-      return components[0] || [];
+      return result;
     },
     getFaceBboxes() {
       return mergedData?.faceBboxes || {};
@@ -413,7 +358,7 @@ const Model = forwardRef(function Model({ url, selectedFaceIds, annotationColors
         edgeRef.current.material.needsUpdate = true;
       }
     },
-  }), [mergedData, raycaster, ndc, corners]);
+  }), [mergedData, raycaster, ndc]);
 
   if (!mergedData) return null;
 

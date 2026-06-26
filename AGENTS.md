@@ -15,10 +15,10 @@ Follow this exact order for every ticket or task:
 5. **Review:** Run linters and double-check separation of concerns before finishing.
 
 ## 3. Terminal Commands
-* **Python Lint & Format:** `ruff check .` and `ruff format .`
-* **Python Tests:** `pytest`
-* **Node.js Lint:** `npm run lint`
-* **Node.js Tests:** `npm test`
+* **Python Lint & Format:** `./venv/bin/ruff check .` and `./venv/bin/ruff format .` (or `--check` to verify)
+* **Python Tests:** `./venv/bin/python test_convert.py` (Integration pipeline test)
+* **Node.js Lint:** `npm run lint` inside the `client/` subdirectory
+* **Node.js Tests:** Currently no automated tests configured at root or client level; build verified with `npm run build` inside `client/`
 
 ## 4. Documentation & Maintenance
 * Update the relevant API documentation or route maps for any Controller changes.
