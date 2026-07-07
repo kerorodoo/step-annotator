@@ -181,7 +181,16 @@ class DatasetCropper:
         print(f"Cropped parts will be saved to: {self.output_directory}\n")
 
         successful_crops = 0
-        faces_list = model.faces().vals()
+        from OCP.TopExp import TopExp_Explorer
+        from OCP.TopAbs import TopAbs_FACE
+
+        cq_model_shape = model.val() if hasattr(model, "val") else model
+        face_explorer = TopExp_Explorer(cq_model_shape.wrapped, TopAbs_FACE)
+        faces_list = []
+        while face_explorer.More():
+            faces_list.append(cq.Face(face_explorer.Current()))
+            face_explorer.Next()
+
         print(f"Model has {len(faces_list)} faces available.")
 
         for i, bbox in enumerate(annotations):

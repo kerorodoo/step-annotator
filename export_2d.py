@@ -245,7 +245,7 @@ class CAD2DExporter:
                 last_param = curve.LastParameter()
 
                 # Check if the edge is topologically reversed along the wire traversal
-                is_reversed = (orientation == TopAbs_Orientation.TopAbs_REVERSED)
+                is_reversed = orientation == TopAbs_Orientation.TopAbs_REVERSED
 
                 if curve.GetType() == GeomAbs_Line:
                     # Straight line: extract start and end points in the correct direction
@@ -499,7 +499,16 @@ class CAD2DExporter:
         )
         draw_overlay = ImageDraw.Draw(overlay)
 
-        raw_faces_list = shape.faces().vals()
+        from OCP.TopExp import TopExp_Explorer
+        from OCP.TopAbs import TopAbs_FACE
+
+        cq_shape = shape.val() if hasattr(shape, "val") else shape
+        face_explorer = TopExp_Explorer(cq_shape.wrapped, TopAbs_FACE)
+        raw_faces_list = []
+        while face_explorer.More():
+            raw_faces_list.append(cq.Face(face_explorer.Current()))
+            face_explorer.Next()
+
         label_colors = self.load_class_colors()
 
         # Parse and process annotations JSON

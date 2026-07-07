@@ -327,6 +327,15 @@ export default function App() {
           zip.file(t?.export_2d_annotated || '2D Annotated.png', getBase64Data(data.annotatedDataUrl), { base64: true });
           zip.file(t?.export_2d_segmentation || '2D Segmentation.png', getBase64Data(data.segDataUrl), { base64: true });
 
+          if (data.stepFileBase64) {
+            zip.file(modelName, data.stepFileBase64, { base64: true });
+          }
+
+          if (data.gnnLabels) {
+            const labelsFilename = `${modelName.replace(/\.[^/.]+$/, '')}_labels.json`;
+            zip.file(labelsFilename, JSON.stringify(data.gnnLabels, null, 2));
+          }
+
           const content = await zip.generateAsync({ type: 'blob' });
           saveAs(content, `${modelName.replace(/\.[^/.]+$/, '')}_2D_export.zip`);
           setIsExporting2D(false);

@@ -61,7 +61,60 @@ class CADService {
 
       const updatedAnnotations = await this._readUpdatedAnnotations(tempAnnPath, annotations);
       const result = await this._readImagesAndCleanup(paths, updatedAnnotations);
-      return { success: true, ...result };
+
+      // --- Generate GNN label mapping & Attach original STEP file ---
+      const gnnLabels = {};
+      try {
+        const configPath = path.join(__dirname, '..', '..', 'class_config.json');
+        let classConfigs = [];
+        if (fs.existsSync(configPath)) {
+          const configContent = await fs.promises.readFile(configPath, 'utf8');
+          classConfigs = JSON.parse(configContent).classes || [];
+        }
+
+        const facesPath = path.join(MODELS_DIR, `${id}_faces.json`);
+        if (fs.existsSync(facesPath)) {
+          const facesData = JSON.parse(await fs.promises.readFile(facesPath, 'utf8'));
+          
+          // Default all faces to 0
+          for (const f of facesData) {
+            gnnLabels[f.faceId] = 0;
+          }
+
+          // Populate based on annotations & gnn_index configuration
+          for (const ann of updatedAnnotations) {
+            const classValue = (ann.label || '').toLowerCase();
+            const classConf = classConfigs.find(c => (c.value || '').toLowerCase() === classValue);
+            const gnnIdx = (classConf && classConf.gnn_index !== undefined) ? classConf.gnn_index : 0;
+
+            if (ann.faceIds && Array.isArray(ann.faceIds)) {
+              for (const fid of ann.faceIds) {
+                if (gnnLabels[fid] !== undefined) {
+                  gnnLabels[fid] = gnnIdx;
+                }
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Warning: Failed to generate GNN labels:', err);
+      }
+
+      let stepFileBase64 = null;
+      try {
+        if (fs.existsSync(stepFilePath)) {
+          stepFileBase64 = (await fs.promises.readFile(stepFilePath)).toString('base64');
+        }
+      } catch (err) {
+        console.warn('Warning: Failed to read step file as Base64:', err);
+      }
+
+      return {
+        success: true,
+        ...result,
+        stepFileBase64,
+        gnnLabels
+      };
     } finally {
       if (fs.existsSync(tempAnnPath)) {
         await fs.promises.unlink(tempAnnPath);

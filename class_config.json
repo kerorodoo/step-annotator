@@ -1,10 +1,10 @@
 {
   "classes": [
-    { "key": "1", "value": "clip", "label": "Clip", "color": "#3b82f6" },
-    { "key": "2", "value": "column", "label": "Column", "color": "#22c55e" },
-    { "key": "3", "value": "rib", "label": "Rib", "color": "#eab308" },
-    { "key": "4", "value": "concave", "label": "Concave", "color": "#ef4444" },
-    { "key": "5", "value": "zifu", "label": "Zifu", "color": "#a855f7" },
-    { "key": "6", "value": "other", "label": "Other", "color": "#64748b" }
+    { "key": "1", "value": "clip", "label": "Clip", "color": "#3b82f6", "gnn_index": 3 },
+    { "key": "2", "value": "column", "label": "Column", "color": "#22c55e", "gnn_index": 2 },
+    { "key": "3", "value": "rib", "label": "Rib", "color": "#eab308", "gnn_index": 1 },
+    { "key": "4", "value": "concave", "label": "Concave", "color": "#ef4444", "gnn_index": 4 },
+    { "key": "5", "value": "zifu", "label": "Zifu", "color": "#a855f7", "gnn_index": 5 },
+    { "key": "6", "value": "other", "label": "Other", "color": "#64748b", "gnn_index": 7 }
   ]
 }

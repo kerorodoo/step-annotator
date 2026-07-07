@@ -56,7 +56,16 @@ class CADConverter:
                 os.path.dirname(os.path.abspath(self.output_path)), exist_ok=True
             )
 
-            faces_list = shape.faces().vals()
+            from OCP.TopExp import TopExp_Explorer
+            from OCP.TopAbs import TopAbs_FACE
+
+            cq_shape = shape.val() if hasattr(shape, "val") else shape
+            face_explorer = TopExp_Explorer(cq_shape.wrapped, TopAbs_FACE)
+            faces_list = []
+            while face_explorer.More():
+                faces_list.append(cq.Face(face_explorer.Current()))
+                face_explorer.Next()
+
             print(f"Model has {len(faces_list)} faces.")
 
             assy = cq.Assembly(name="root")
