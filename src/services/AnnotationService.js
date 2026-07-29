@@ -12,11 +12,43 @@ class AnnotationService {
     const jsonFilename = `${id}_annotations.json`;
     const jsonFilePath = path.join(ANNOTATIONS_DIR, jsonFilename);
 
+    // --- Enrich annotations with face fingerprints ---
+    const facesPath = path.join(MODELS_DIR, `${id}_faces.json`);
+    let enrichedAnnotations = annotations;
+
+    if (fs.existsSync(facesPath)) {
+      try {
+        const facesData = JSON.parse(await fs.promises.readFile(facesPath, 'utf8'));
+        const faceMap = new Map(facesData.map(f => [f.faceId, f]));
+
+        enrichedAnnotations = annotations.map(ann => {
+          if (ann.faceIds && Array.isArray(ann.faceIds)) {
+            const fingerprints = [];
+            for (const fid of ann.faceIds) {
+              const f = faceMap.get(fid);
+              if (f) {
+                fingerprints.push({
+                  faceId: fid,
+                  center: f.center,
+                  normal: f.normal,
+                  area: f.area
+                });
+              }
+            }
+            return { ...ann, fingerprints };
+          }
+          return ann;
+        });
+      } catch (err) {
+        console.warn('Warning: Failed to enrich fingerprints:', err);
+      }
+    }
+
     const payload = {
       id,
       originalName,
       exportedAt: new Date().toISOString(),
-      annotations
+      annotations: enrichedAnnotations
     };
 
     await fs.promises.writeFile(jsonFilePath, JSON.stringify(payload, null, 2), 'utf8');
@@ -37,7 +69,71 @@ class AnnotationService {
     }
 
     const data = await fs.promises.readFile(jsonFilePath, 'utf8');
-    return JSON.parse(data);
+    const payload = JSON.parse(data);
+
+    // --- Perform Topological Geometric Healing ---
+    const facesPath = path.join(MODELS_DIR, `${id}_faces.json`);
+    if (fs.existsSync(facesPath) && payload.annotations) {
+      try {
+        const currentFaces = JSON.parse(await fs.promises.readFile(facesPath, 'utf8'));
+        let healCount = 0;
+
+        payload.annotations = payload.annotations.map(ann => {
+          if (ann.fingerprints && Array.isArray(ann.fingerprints) && ann.fingerprints.length > 0) {
+            const healedFaceIds = [];
+
+            for (const fp of ann.fingerprints) {
+              let bestFaceId = fp.faceId; // fallback
+              let minCost = Infinity;
+
+              for (const f of currentFaces) {
+                // 1. Center Distance (Euclidean)
+                const dCenter = Math.sqrt(
+                  Math.pow(fp.center[0] - f.center[0], 2) +
+                  Math.pow(fp.center[1] - f.center[1], 2) +
+                  Math.pow(fp.center[2] - f.center[2], 2)
+                );
+
+                // 2. Normal Alignment (Dot Product)
+                const dotNormal = fp.normal[0] * f.normal[0] + fp.normal[1] * f.normal[1] + fp.normal[2] * f.normal[2];
+                const dNormal = 1.0 - dotNormal;
+
+                // 3. Relative Area Deviation
+                const dArea = Math.abs(fp.area - f.area) / (Math.max(fp.area, f.area) + 1e-6);
+
+                // 4. Weighted Combined Cost
+                const cost = dCenter + 15.0 * dNormal + 8.0 * dArea;
+
+                if (cost < minCost) {
+                  minCost = cost;
+                  bestFaceId = f.faceId;
+                }
+              }
+
+              // Healing threshold limit
+              if (minCost < 3.0) {
+                if (bestFaceId !== fp.faceId) {
+                  healCount++;
+                }
+                healedFaceIds.push(bestFaceId);
+              } else {
+                healedFaceIds.push(fp.faceId);
+              }
+            }
+            return { ...ann, faceIds: healedFaceIds };
+          }
+          return ann;
+        });
+
+        if (healCount > 0) {
+          console.log(`[Topological Healing] Successfully aligned ${healCount} shifted Face IDs!`);
+        }
+      } catch (err) {
+        console.warn('Warning: Topological Healing failed:', err);
+      }
+    }
+
+    return payload;
   }
 
   /**
